@@ -58,16 +58,13 @@ int main(int argc, char* argv[]) {
         // // 加载的点和观测值的数量
         // std::cout << "Loaded " << points.size() << " points, "
         //           << observations.size() << " observations.\n";
-
         // cout << "observations[0]: " //A->B，这是第1个距离观测值
         //     << dynamic_cast<DistanceObservation&>(*observations[0]).from_ <<"->"
         //     << dynamic_cast<DistanceObservation&>(*observations[0]).to_ << endl;
-
         // cout << "observations[4]: " //B-A-P1，这是第1个角度观测值
         //     << dynamic_cast<AngleObservation&>(*observations[4]).from_ <<"-"
         //     << dynamic_cast<AngleObservation&>(*observations[4]).station_ <<"-"
         //     << dynamic_cast<AngleObservation&>(*observations[4]).to_ << endl;
-        
         // //检查距离观测值个数，使用虚函数type()
         // int distanceObsCount = 0;
         // for(auto& obs : observations)
@@ -105,12 +102,12 @@ int main(int argc, char* argv[]) {
     // 平差计算
     Adjuster adjuster;
     if (adjuster.AdjusterSolve(approximate_points, observations)) {
-        cout << "Adjustment succeeded!\n"
+        cout << "Adjustment succeeded😊! "
              << "Final cost: " << adjuster.summary_.final_cost << "\n";
     } else {
         cout << "Adjustment failed.\n";
     }
-    cout << adjuster.summary_.FullReport() << "\n";
+    // cout << adjuster.summary_.FullReport() << "\n";
 
     // 写报告文件
     ofstream report(outDir + "/report.txt");

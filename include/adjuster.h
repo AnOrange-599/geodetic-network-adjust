@@ -17,7 +17,7 @@ struct DistanceResidual {
     bool operator()(const T* const p1, const T* const p2, T* residual) const { // 输入参数分别是起点坐标参数快（维度2）、终点坐标参数快（维度2）、指针（维度1）
         T dx = p1[0] - p2[0], dy = p1[1] - p2[1];
         T predicted_mm = ceres::sqrt(dx * dx + dy * dy) * T(1000.0);
-        residual[0] = (predicted_mm - T(observed_mm_)) * T(inv_std_error_);
+        residual[0] = (predicted_mm - T(observed_mm_)) * T(inv_std_error_); // 注意残差加权！！
         return true;
     }
 
@@ -36,8 +36,8 @@ struct AngleResidual {
         T bearing_to   = ceres::atan2(to[1] - station[1], to[0] - station[0]);
         T predicted = bearing_to - bearing_from;
         if (predicted < T(0)) predicted += T(2 * M_PI);
-        T predicted_sec = predicted * T(206265.0);
-        residual[0] = (predicted_sec - T(observed_sec_)) * T(inv_std_error_);
+        T predicted_sec = predicted * T(206265.0); // 注意在计算残差时，需要将角度转换为秒
+        residual[0] = (predicted_sec - T(observed_sec_)) * T(inv_std_error_); // 加权残差
         return true;
     }
 
