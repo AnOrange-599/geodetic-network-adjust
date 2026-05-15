@@ -1,5 +1,11 @@
-# Real-world Network Configuration (from Google Maps)
-# 暂时全部设为未知点，后续请将至少2个点改为 control 以提供基准
+solver:
+  mode: autodiff  # evaluate: Manually write differentiation rules + CostFunction::Evaluate, 
+                  # autodiff: Automatic differentiation + Formula reliability
+
+output:
+  path: result
+
+# Real-world Network Configuration
 points:
   - id: A
     coordinates: {x: 512705.728, y: 3786208.790, z: 0.0}

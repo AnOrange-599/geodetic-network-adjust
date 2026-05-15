@@ -4,6 +4,9 @@
 #include <vector>
 #include "point.h"
 #include "observation.h"
+#include "simulator.h"
+
+
 
 namespace geodetic_network_adjustment {
 
@@ -27,5 +30,17 @@ void saveNetworkSvg(const std::string& filename,
 */ 
 void computeApproximatePoints(std::vector<Point>& points,
                               const std::vector<ObservationPtr>& observations);
+
+/*
+平差后评估：计算验后单位权中误差、观测值冗余数、内部可靠性 MDB。
+输出到 outDir/reliability.txt。
+*/
+std::string computeReliability(const std::vector<Point>& points,
+                                const std::vector<ObservationPtr>& observations);
+
+
+
+
+
 
 } // namespace geodetic_network_adjustment

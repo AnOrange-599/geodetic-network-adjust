@@ -1,3 +1,9 @@
+solver:
+  mode: evaluate    # evaluate: Manually write differentiation rules + CostFunction::Evaluate, autodiff: Automatic differentiation + Formula reliability
+
+output:
+  path: result
+
 # Network Configuration
 points:
   - id: A

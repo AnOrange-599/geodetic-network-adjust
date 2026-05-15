@@ -1,12 +1,5 @@
 #include "utility.h"
 
-#include <fstream>
-#include <unordered_map>
-#include <unordered_set>
-#include <algorithm>
-#include <cmath>
-#include <limits>
-
 namespace geodetic_network_adjustment {
 
 void saveNetworkSvg(const std::string& filename,
@@ -157,6 +150,104 @@ void computeApproximatePoints(std::vector<Point>& points,
             }
         }
     } while (progress);
+}
+
+std::string computeReliability(const std::vector<Point>& points,
+                                const std::vector<ObservationPtr>& observations) {
+    // 点 ID -> 点坐标快速查找
+    std::unordered_map<std::string, const Point*> ptMap;
+    for (const auto& p : points) ptMap[p.id_] = &p;
+
+    // 未知点 → 列索引映射（每个未知点占 2 列：x, y）
+    std::unordered_map<std::string, int> colIdx;
+    int nCols = 0;
+    for (const auto& p : points)
+        if (p.type_ == Point::UNKNOWN) {
+            colIdx[p.id_] = nCols;
+            nCols += 2; // 每个未知点占 2 列：x, y
+        }
+
+    if (nCols == 0) return "";
+    int nObs = (int)observations.size();
+    if (nObs == 0) return "";
+
+    // 加权设计矩阵 J (nObs × nCols)
+    Eigen::MatrixXd J = Eigen::MatrixXd::Zero(nObs, nCols);
+
+    // 逐观测值计算雅可比行（公式版本，独立于 Ceres Evaluate）
+    for (int i = 0; i < nObs; i++) {
+        const auto& obs = observations[i];
+        if (obs->type() == "distance") {
+            auto* d = static_cast<DistanceObservation*>(obs.get());
+            auto* p1 = ptMap.at(d->from_);
+            auto* p2 = ptMap.at(d->to_);
+            double dx = p1->x_ - p2->x_, dy = p1->y_ - p2->y_;
+            double D = std::sqrt(dx * dx + dy * dy);
+            if (D > 1e-12) {
+                double inv_std = 1.0 / d->std_error_;
+                double base = 1000.0 * inv_std / D;
+                if (auto it = colIdx.find(d->from_); it != colIdx.end()) {
+                    J(i, it->second) = base * dx; J(i, it->second + 1) = base * dy;
+                }
+                if (auto it = colIdx.find(d->to_); it != colIdx.end()) {
+                    J(i, it->second) = -base * dx; J(i, it->second + 1) = -base * dy;
+                }
+            }
+        } else if (obs->type() == "angle") {
+            auto* a = static_cast<AngleObservation*>(obs.get());
+            auto* pS = ptMap.at(a->station_);
+            auto* pF = ptMap.at(a->from_);
+            auto* pT = ptMap.at(a->to_);
+            double dxF = pF->x_ - pS->x_, dyF = pF->y_ - pS->y_;
+            double dxT = pT->x_ - pS->x_, dyT = pT->y_ - pS->y_;
+            double Df2 = dxF*dxF + dyF*dyF, Dt2 = dxT*dxT + dyT*dyT;
+            double iDf2 = (Df2 < 1e-12) ? 0 : 1/Df2, iDt2 = (Dt2 < 1e-12) ? 0 : 1/Dt2;
+            double k = 206265.0 / a->std_error_;
+            if (auto it = colIdx.find(a->station_); it != colIdx.end()) {
+                J(i, it->second) = k * (dyT*iDt2 - dyF*iDf2);
+                J(i, it->second+1) = k * (dxF*iDf2 - dxT*iDt2);
+            }
+            if (auto it = colIdx.find(a->from_); it != colIdx.end()) {
+                J(i, it->second) = k * dyF*iDf2; J(i, it->second+1) = k * (-dxF*iDf2);
+            }
+            if (auto it = colIdx.find(a->to_); it != colIdx.end()) {
+                J(i, it->second) = k * (-dyT*iDt2); J(i, it->second+1) = k * dxT*iDt2;
+            }
+        }
+    }
+
+    Eigen::MatrixXd N = J.transpose() * J;
+    Eigen::LLT<Eigen::MatrixXd> llt(N);
+    if (llt.info() != Eigen::Success) return "";
+
+    std::ostringstream oss;
+    oss << "\n=== Reliability Analysis ===\n\n";
+
+    double sum_r = 0, min_r = 2.0;
+    for (int i = 0; i < nObs; i++) {
+        Eigen::VectorXd x = llt.solve(J.row(i).transpose());
+        double ri = 1.0 - J.row(i).dot(x);
+        sum_r += ri;
+        if (ri < min_r) min_r = ri;
+
+        const auto& obs = observations[i];
+        std::string label;
+        if (obs->type() == "distance") {
+            auto* d = static_cast<DistanceObservation*>(obs.get());
+            label = d->from_ + " - " + d->to_;
+        } else {
+            auto* a = static_cast<AngleObservation*>(obs.get());
+            label = a->from_ + " - " + a->station_ + " - " + a->to_;
+        }
+        oss << obs->type() << "  " << label << "  " << std::setprecision(6) << ri << "\n";
+    }
+
+    oss << "\n--- Summary ---\n"
+        << std::fixed << std::setprecision(6)
+        << "Mean redundancy:   " << (sum_r / nObs) << "\n"
+        << "Min redundancy:    " << min_r << "\n";
+
+    return oss.str();
 }
 
 } // namespace geodetic_network_adjustment

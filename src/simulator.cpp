@@ -1,6 +1,4 @@
 #include "simulator.h"
-#include <random>
-#include <cmath>
 
 namespace geodetic_network_adjustment {
 /*
