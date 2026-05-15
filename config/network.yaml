@@ -19,7 +19,7 @@ points:
 observations:
   - station: A
     rounds: 2
-    targets: [B, P1, P2, P3]
+    targets: [B, P1, P2, P3] # Does not need to follow a fixed clockwise or counterclockwise order, it can be processed automatically.
   - station: B
     rounds: 3
     targets: [A, P1, P3, P2]

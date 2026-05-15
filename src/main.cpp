@@ -55,26 +55,26 @@ int main(int argc, char* argv[]) {
         simulator.angle_error_sec_ = root["instrument"]["angle_error_sec"].as<double>();
 
 
-        // 加载的点和观测值的数量
-        std::cout << "Loaded " << points.size() << " points, "
-                  << observations.size() << " observations.\n";
+        // // 加载的点和观测值的数量
+        // std::cout << "Loaded " << points.size() << " points, "
+        //           << observations.size() << " observations.\n";
 
-        cout << "observations[0]: " //A->B，这是第1个距离观测值
-            << dynamic_cast<DistanceObservation&>(*observations[0]).from_ <<"->"
-            << dynamic_cast<DistanceObservation&>(*observations[0]).to_ << endl;
+        // cout << "observations[0]: " //A->B，这是第1个距离观测值
+        //     << dynamic_cast<DistanceObservation&>(*observations[0]).from_ <<"->"
+        //     << dynamic_cast<DistanceObservation&>(*observations[0]).to_ << endl;
 
-        cout << "observations[4]: " //B-A-P1，这是第1个角度观测值
-            << dynamic_cast<AngleObservation&>(*observations[4]).from_ <<"-"
-            << dynamic_cast<AngleObservation&>(*observations[4]).station_ <<"-"
-            << dynamic_cast<AngleObservation&>(*observations[4]).to_ << endl;
+        // cout << "observations[4]: " //B-A-P1，这是第1个角度观测值
+        //     << dynamic_cast<AngleObservation&>(*observations[4]).from_ <<"-"
+        //     << dynamic_cast<AngleObservation&>(*observations[4]).station_ <<"-"
+        //     << dynamic_cast<AngleObservation&>(*observations[4]).to_ << endl;
         
-        //检查距离观测值个数，使用虚函数type()
-        int distanceObsCount = 0;
-        for(auto& obs : observations)
-            if(obs->type() == "distance")
-                distanceObsCount++;
-        cout << "distanceObsCount: " << distanceObsCount << endl;
-        cout << "angleObsCount: " << observations.size() - distanceObsCount << endl;
+        // //检查距离观测值个数，使用虚函数type()
+        // int distanceObsCount = 0;
+        // for(auto& obs : observations)
+        //     if(obs->type() == "distance")
+        //         distanceObsCount++;
+        // cout << "distanceObsCount: " << distanceObsCount << endl;
+        // cout << "angleObsCount: " << observations.size() - distanceObsCount << endl;
 
         cout<<"YAML file read successfully!"<<endl;
 
@@ -91,27 +91,35 @@ int main(int argc, char* argv[]) {
 
     cout<<"Simulation done! Obtained noisy observations close to real-world conditions."<<endl;
 
+
+
+    // 通过带有噪声的观测值，用距离交会推算未知点的近似坐标
+    auto approximate_points = points;
+    // 将未知点坐标清零，测试距离交会函数是否能从零开始正确推算
+    for (auto& p : approximate_points)
+        if (p.type_ == Point::UNKNOWN){
+            p.x_ = 0.0; p.y_ = 0.0; // 清零未知点坐标
+        }
+    computeApproximatePoints(approximate_points, observations);
+
     // 平差计算
     Adjuster adjuster;
-    if (adjuster.solve(points, observations)) {
+    if (adjuster.AdjusterSolve(approximate_points, observations)) {
         cout << "Adjustment succeeded!\n"
-             << "Final cost: " << adjuster.summary().final_cost << "\n";
-        for (const auto& p : points)
-            if (p.type_ == Point::UNKNOWN)
-                cout << "  " << p.id_ << ": (" << p.x_ << ", " << p.y_ << ")\n";
+             << "Final cost: " << adjuster.summary_.final_cost << "\n";
     } else {
         cout << "Adjustment failed.\n";
     }
-    cout << adjuster.summary().FullReport() << "\n";
+    cout << adjuster.summary_.FullReport() << "\n";
 
     // 写报告文件
     ofstream report(outDir + "/report.txt");
     report << "=== Adjustment Report ===\n\n"
-           << "Final cost: " << adjuster.summary().final_cost << "\n"
-           << "Initial cost: " << adjuster.summary().initial_cost << "\n"
-           << "Iterations: " << adjuster.summary().num_successful_steps << "\n\n"
-           << "Adjusted coordinates:\n";
-    for (const auto& p : points)
+           << "Final cost: " << adjuster.summary_.final_cost << "\n"
+           << "Initial cost: " << adjuster.summary_.initial_cost << "\n"
+           << "Iterations: " << adjuster.summary_.num_successful_steps << "\n\n"
+           << "Adjusted coordinates:\n" << std::fixed << std::setprecision(2);
+    for (const auto& p : approximate_points)
         report << "  " << p.id_ << " (" << (p.type_ == Point::CONTROL ? "control" : "unknown")
                << "): " << p.x_ << ", " << p.y_ << "\n";
     report.close();

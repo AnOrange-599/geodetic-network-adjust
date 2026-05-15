@@ -42,7 +42,7 @@ void Simulator::simulateDistance(DistanceObservation& observation) {
         error = std::normal_distribution<double>{0.0, std_error}(gen);
     } while (std::abs(error) > 3 * std_error);
     observation.value_ += error*1e-3; // 加入误差，注意转换单位
-    observation.std_error_ = std_error*1e-3; // 更新标准差，后续用于定权，单位是米
+    observation.std_error_ = std_error; // 更新标准差，后续用于定权，单位是mm
 }
 
 void Simulator::simulateAngle(AngleObservation& observation) {
@@ -53,23 +53,23 @@ void Simulator::simulateAngle(AngleObservation& observation) {
     auto* to_pt   = findPoint(observation.to_, points_);
     if (!station || !from_pt || !to_pt) return;
 
-    double bearing_from = std::atan2(from_pt->y_ - station->y_, from_pt->x_ - station->x_);
-    double bearing_to   = std::atan2(to_pt->y_ - station->y_,   to_pt->x_ - station->x_);
+    double bearing_from = std::atan2(from_pt->y_ - station->y_, from_pt->x_ - station->x_); // 起点到站点的方位角
+    double bearing_to   = std::atan2(to_pt->y_ - station->y_,   to_pt->x_ - station->x_); // 终点到站点的方位角
 
-    double angle = bearing_to - bearing_from;
-    if (angle < 0) angle += 2 * M_PI;
+    double angle = bearing_to - bearing_from; // 观度观测值（弧度制）。注意！如果逆时针旋转，角度为正；如果顺时针旋转，角度为负
+    if (angle < 0) angle += 2 * M_PI; // 确保角度在0到2π之间
 
     observation.value_ = angle;
 
-    double std_error = angle_error_sec_ / 206265;
-    std_error = std_error/sqrt(observation.rounds_); // 考虑测回数！
+    double std_error_sec = angle_error_sec_ / sqrt(observation.rounds_); // 考虑测回数，单位为秒
+    double std_error_rad = std_error_sec / 206265;
 
     double error;
     do {
-        error = std::normal_distribution<double>{0.0, std_error}(gen);
-    } while (std::abs(error) > 3 * std_error);
+        error = std::normal_distribution<double>{0.0, std_error_rad}(gen);
+    } while (std::abs(error) > 3 * std_error_rad);
     observation.value_ += error;
-    observation.std_error_ = std_error; // 更新标准差，后续用于定权
+    observation.std_error_ = std_error_sec; // 单位为秒
 }
 
 } // namespace geodetic_network_adjustment

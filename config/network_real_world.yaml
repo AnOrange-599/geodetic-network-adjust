@@ -1,0 +1,82 @@
+# Real-world Network Configuration (from Google Maps)
+# 暂时全部设为未知点，后续请将至少2个点改为 control 以提供基准
+points:
+  - id: A
+    coordinates: {x: 512705.728, y: 3786208.790, z: 0.0}
+    type: unknown
+  - id: B
+    coordinates: {x: 512465.142, y: 3785644.188, z: 0.0}
+    type: control
+  - id: C
+    coordinates: {x: 513003.782, y: 3785759.460, z: 0.0}
+    type: unknown
+  - id: D
+    coordinates: {x: 512743.471, y: 3785275.768, z: 0.0}
+    type: control
+  - id: E
+    coordinates: {x: 512164.591, y: 3785833.735, z: 0.0}
+    type: unknown
+  - id: F
+    coordinates: {x: 512251.046, y: 3786289.130, z: 0.0}
+    type: unknown
+  - id: G
+    coordinates: {x: 512587.183, y: 3786686.200, z: 0.0}
+    type: unknown
+  - id: H
+    coordinates: {x: 513036.271, y: 3786642.128, z: 0.0}
+    type: unknown
+  - id: I
+    coordinates: {x: 513409.981, y: 3786237.712, z: 0.0}
+    type: unknown
+  - id: J
+    coordinates: {x: 513535.969, y: 3786444.578, z: 0.0}
+    type: unknown
+  - id: K
+    coordinates: {x: 512776.286, y: 3785937.890, z: 0.0}
+    type: unknown
+  - id: L
+    coordinates: {x: 512459.145, y: 3785929.147, z: 0.0}
+    type: unknown
+
+observations:
+  - station: A
+    rounds: 2
+    targets: [B, F, H, L]
+  - station: B
+    rounds: 2
+    targets: [A, D, E, L]
+  - station: C
+    rounds: 2
+    targets: [D, H, I, K]
+  - station: D
+    rounds: 2
+    targets: [B, C, E, K]
+  - station: E
+    rounds: 2
+    targets: [B, D, F, L]
+  - station: F
+    rounds: 2
+    targets: [A, E, G, L]
+  - station: G
+    rounds: 2
+    targets: [F, H, K, L]
+  - station: H
+    rounds: 2
+    targets: [C, G, I, J]
+  - station: I
+    rounds: 2
+    targets: [C, H, J, K]
+  - station: J
+    rounds: 2
+    targets: [H, I]
+  - station: K
+    rounds: 2
+    targets: [C, D, G, I, L]
+  - station: L
+    rounds: 2
+    targets: [A, B, E, F, G, K]
+
+instrument:
+  distance_fixed_error_mm: 5
+  distance_scale_error_ppm: 30
+  angle_error_sec: 2.0

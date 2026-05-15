@@ -2,6 +2,7 @@
 
 #include <fstream>
 #include <unordered_map>
+#include <unordered_set>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -74,6 +75,88 @@ void saveNetworkSvg(const std::string& filename,
 
     f << "</svg>\n";
     std::cout << "Network diagram saved to " << filename << "\n";
+}
+
+void computeApproximatePoints(std::vector<Point>& points,
+                              const std::vector<ObservationPtr>& observations) {
+    std::unordered_map<std::string, Point*> ptMap;
+    for (auto& p : points) ptMap[p.id_] = &p;
+
+    // 构建距离查找表：dists[测站][目标] = 距离(m)
+    std::unordered_map<std::string, std::unordered_map<std::string, double>> dists;
+    // 构建角度查找表：angles[测站] = {(from, to, 角度弧度值), ...}
+    struct AngRec { std::string from, to; double value; };
+    std::unordered_map<std::string, std::vector<AngRec>> angles;
+
+    for (const auto& obs : observations) {
+        if (obs->type() == "distance") {
+            auto* d = static_cast<DistanceObservation*>(obs.get());
+            dists[d->from_][d->to_] = d->value_;
+            dists[d->to_][d->from_] = d->value_; // 双向存储
+        } else if (obs->type() == "angle") {
+            auto* a = static_cast<AngleObservation*>(obs.get());
+            angles[a->station_].push_back({a->from_, a->to_, a->value_});
+        }
+    }
+
+    // 已知控制点标记为已解算
+    std::unordered_set<std::string> solved;
+    for (const auto& p : points)
+        if (p.type_ == Point::CONTROL)
+            solved.insert(p.id_);
+
+    // 迭代极坐标交会：从已知测站出发，用角度推算方位角，用距离推算坐标
+    bool progress;
+    do {
+        progress = false;
+        for (auto& p : points) {
+            if (p.type_ != Point::UNKNOWN || solved.count(p.id_)) continue;
+
+            bool found = false;
+            for (const auto& [station, angList] : angles) {
+                if (!solved.count(station)) continue;
+                if (found) break;
+
+                for (const auto& ang : angList) {
+                    if (ang.to == p.id_ && solved.count(ang.from)) {
+                        // 前交会：已知测站→from方位角，角度给出测站→to(=p)方位角
+                        auto* pSta = ptMap[station];
+                        auto* pFrom = ptMap[ang.from];
+                        double azFrom = std::atan2(pFrom->y_ - pSta->y_,
+                                                   pFrom->x_ - pSta->x_);
+                        double azTo = azFrom + ang.value; // 无需归一化，cos/sin周期2π
+                        auto it = dists.find(station);
+                        if (it != dists.end() && it->second.count(p.id_)) {
+                            double d = it->second.at(p.id_);
+                            p.x_ = pSta->x_ + d * std::cos(azTo);
+                            p.y_ = pSta->y_ + d * std::sin(azTo);
+                            solved.insert(p.id_);
+                            progress = true;
+                            found = true;
+                            break;
+                        }
+                    } else if (ang.from == p.id_ && solved.count(ang.to)) {
+                        // 后交会：已知测站→to方位角，角度反推算测站→from(=p)方位角
+                        auto* pSta = ptMap[station];
+                        auto* pTo = ptMap[ang.to];
+                        double azTo = std::atan2(pTo->y_ - pSta->y_,
+                                                 pTo->x_ - pSta->x_);
+                        double azFrom = azTo - ang.value;
+                        auto it = dists.find(station);
+                        if (it != dists.end() && it->second.count(p.id_)) {
+                            double d = it->second.at(p.id_);
+                            p.x_ = pSta->x_ + d * std::cos(azFrom);
+                            p.y_ = pSta->y_ + d * std::sin(azFrom);
+                            solved.insert(p.id_);
+                            progress = true;
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    } while (progress);
 }
 
 } // namespace geodetic_network_adjustment
